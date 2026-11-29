@@ -110,8 +110,8 @@ std::weak_ptr<Workers> workers;
 
 class Context : public ILogger {
 public:
-	Context(std::size_t size, const std::shared_ptr<Workers>& output)
-		: output_(output), parser_(size) {
+	Context(std::size_t size, const std::shared_ptr<Workers>& output, Context* shared)
+		: output_(output), parser_(size, shared ? &shared->parser_ : nullptr) {
 		parser_.addLogger(*this);
 	}
 
@@ -142,6 +142,10 @@ public:
 		parser_.finish();
 	}
 
+	void flush() {
+		parser_.finish();
+	}
+
 	void onBulkStart() override {
 		time_ = std::time(nullptr);
 	}
@@ -162,17 +166,25 @@ private:
 namespace async {
 
 handle_t connect(std::size_t bulk) {
+	return connect(bulk, nullptr);
+}
+
+handle_t connect(std::size_t bulk, handle_t shared) {
 	std::lock_guard<std::mutex> lock(connectionsMutex);
 	auto output = workers.lock();
 	if (!output) {
 		output = std::make_shared<Workers>();
 		workers = output;
 	}
-	return new Context(bulk, output);
+	return new Context(bulk, output, static_cast<Context*>(shared));
 }
 
 void receive(handle_t handle, const char* data, std::size_t size) {
 	static_cast<Context*>(handle)->receive(data, size);
+}
+
+void flush(handle_t handle) {
+	static_cast<Context*>(handle)->flush();
 }
 
 void disconnect(handle_t handle) {

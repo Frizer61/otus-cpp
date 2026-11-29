@@ -2,8 +2,8 @@
 
 #include <stdexcept>
 
-BulkParser::BulkParser(std::size_t size)
-	: size_(size) {
+BulkParser::BulkParser(std::size_t size, BulkParser* shared)
+	: size_(size), shared_(shared) {
 	if (size_ == 0) {
 		throw std::invalid_argument("Bulk size must be positive");
 	}
@@ -16,7 +16,11 @@ void BulkParser::addLogger(ILogger& logger) {
 void BulkParser::process(const std::string& command) {
 	if (command == "{") {
 		if (depth_ == 0) {
-			flush();
+			if (shared_) {
+				shared_->flush();
+			} else {
+				flush();
+			}
 		}
 		++depth_;
 		return;
@@ -29,6 +33,11 @@ void BulkParser::process(const std::string& command) {
 				flush();
 			}
 		}
+		return;
+	}
+
+	if (depth_ == 0 && shared_) {
+		shared_->process(command);
 		return;
 	}
 

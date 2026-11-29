@@ -12,7 +12,7 @@ struct Bulk {
 
 class BulkParser {
 public:
-	explicit BulkParser(std::size_t size);
+	explicit BulkParser(std::size_t size, BulkParser* shared = nullptr);
 	void addLogger(ILogger& logger);
 	void process(const std::string& command);
 	void finish();
@@ -21,6 +21,7 @@ private:
 	void flush();
 
 	std::size_t size_;
+	BulkParser* shared_;
 	std::size_t depth_ = 0;
 	Bulk bulk_;
 	// Логгеры должны существовать всё время работы парсера.

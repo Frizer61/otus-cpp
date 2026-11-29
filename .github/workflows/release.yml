@@ -6,6 +6,7 @@ on:
       - master
       - parser
       - async_parser
+      - net_parser
       - 'task*'
 
 permissions:
@@ -17,6 +18,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - name: Install Boost
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libboost-dev
       - name: Configure
         run: >-
           cmake -S . -B build
@@ -30,15 +35,32 @@ jobs:
         run: cmake --build build --target package
       - name: Install and run
         run: |
-          sudo dpkg -i build/async-0.0.${{ github.run_number }}-Linux.deb
-          output=$(printf 'cmd1\ncmd2\ncmd3\n' | async 3)
-          test "$output" = 'bulk: cmd1, cmd2, cmd3'
+          sudo dpkg -i build/bulk_server-0.0.${{ github.run_number }}-Linux.deb
+          bulk_server 19000 3 > server.out &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..50}; do
+            if (printf 'cmd1\ncmd2\ncmd3' > /dev/tcp/127.0.0.1/19000) 2>/dev/null; then
+              break
+            fi
+            sleep 0.1
+          done
+          for attempt in {1..50}; do
+            if grep -Fxq 'bulk: cmd1, cmd2, cmd3' server.out; then
+              break
+            fi
+            sleep 0.1
+          done
+          kill "$pid"
+          wait "$pid"
+          grep -Fx 'bulk: cmd1, cmd2, cmd3' server.out
+          cmp server.out bulk*.log
       - name: Create release and upload package
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           gh release create "v0.0.${{ github.run_number }}"
-          build/async-0.0.${{ github.run_number }}-Linux.deb
+          build/bulk_server-0.0.${{ github.run_number }}-Linux.deb
           --target "${{ github.sha }}"
           --title "Release 0.0.${{ github.run_number }}"
           --generate-notes
