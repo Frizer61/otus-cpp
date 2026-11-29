@@ -2,6 +2,7 @@
 
 #include "ILogger.h"
 
+#include <cstddef>
 #include <ctime>
 
 class ConsoleLogger : public ILogger {
@@ -9,11 +10,12 @@ public:
 	void write(const Bulk& bulk) override;
 };
 
-class FileLogger : public ILogger {
+class FileLogger {
 public:
-	void onBulkStart() override;
-	void write(const Bulk& bulk) override;
+	explicit FileLogger(int worker);
+	void write(const Bulk& bulk, std::time_t time);
 
 private:
-	std::time_t time_ = 0;
+	int worker_;
+	std::size_t number_ = 0;
 };

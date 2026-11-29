@@ -27,18 +27,15 @@ void ConsoleLogger::write(const Bulk& bulk) {
 	std::cout.flush();
 }
 
-void FileLogger::onBulkStart() {
-	time_ = std::time(nullptr);
-}
+FileLogger::FileLogger(int worker)
+	: worker_(worker) {}
 
-void FileLogger::write(const Bulk& bulk) {
-	std::string base = "bulk" + std::to_string(time_);
-	std::string filename = base + ".log";
-	int number = 1;
-	// Несколько пакетов могут начаться в одну секунду.
-	while (std::ifstream(filename).good()) {
-		filename = base + "_" + std::to_string(number++) + ".log";
-	}
+void FileLogger::write(const Bulk& bulk, std::time_t time) {
+	std::string base = "bulk" + std::to_string(time) + "_" + std::to_string(worker_);
+	std::string filename;
+	do {
+		filename = base + "_" + std::to_string(number_++) + ".log";
+	} while (std::ifstream(filename).good());
 
 	std::ofstream file(filename);
 	if (!file) {

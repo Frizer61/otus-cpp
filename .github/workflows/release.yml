@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - parser
+      - async_parser
       - 'task*'
 
 permissions:
@@ -29,14 +30,15 @@ jobs:
         run: cmake --build build --target package
       - name: Install and run
         run: |
-          sudo dpkg -i build/bulk-0.0.${{ github.run_number }}-Linux.deb
-          printf 'cmd1\ncmd2\ncmd3\n' | bulk 3
+          sudo dpkg -i build/async-0.0.${{ github.run_number }}-Linux.deb
+          output=$(printf 'cmd1\ncmd2\ncmd3\n' | async 3)
+          test "$output" = 'bulk: cmd1, cmd2, cmd3'
       - name: Create release and upload package
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           gh release create "v0.0.${{ github.run_number }}"
-          build/bulk-0.0.${{ github.run_number }}-Linux.deb
+          build/async-0.0.${{ github.run_number }}-Linux.deb
           --target "${{ github.sha }}"
           --title "Release 0.0.${{ github.run_number }}"
           --generate-notes

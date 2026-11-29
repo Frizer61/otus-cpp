@@ -1,5 +1,4 @@
-#include "bulk.h"
-#include "logger.h"
+#include "async.h"
 
 #include <exception>
 #include <iostream>
@@ -8,7 +7,7 @@
 
 int main(int argc, char** argv) {
 	if (argc != 2) {
-		std::cerr << "Usage: bulk N\n";
+		std::cerr << "Usage: async N\n";
 		return 1;
 	}
 
@@ -25,17 +24,18 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 
-		ConsoleLogger console;
-		FileLogger file;
-		BulkParser parser(static_cast<std::size_t>(size));
-		parser.addLogger(console);
-		parser.addLogger(file);
-
+		auto handle = async::connect(static_cast<std::size_t>(size));
 		std::string command;
-		while (std::getline(std::cin, command)) {
-			parser.process(command);
+		try {
+			while (std::getline(std::cin, command)) {
+				command += '\n';
+				async::receive(handle, command.data(), command.size());
+			}
+		} catch (...) {
+			async::disconnect(handle);
+			throw;
 		}
-		parser.finish();
+		async::disconnect(handle);
 	} catch (const std::exception& error) {
 		std::cerr << error.what() << '\n';
 		return 1;
